@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora de Encuadernación Artesanal</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --board: #d6c7b2;
+      --board-stroke: #8c7a6b;
+      --cloth: #334155;
+      --paper: #fef3c7;
+      --paper-stroke: #d97706;
+      --cut-line: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding: 20px; }
+
+    .container { max-width: 1280px; margin: 0 auto; }
+    header { margin-bottom: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+    h1 { font-size: 1.5rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .card h2 { font-size: 1.1rem; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+    .form-group { margin-bottom: 14px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+    .hint { font-size: 0.75rem; color: var(--muted); display: block; margin-top: 2px; }
+
+    input[type="number"], select {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+      font-size: 0.95rem; background: #fff; color: var(--text);
+    }
+    input[type="number"]:focus, select:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+    .btn-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    button {
+      padding: 10px 16px; border: none; border-radius: 8px; font-weight: 600; font-size: 0.9rem;
+      cursor: pointer; transition: background 0.15s; flex: 1;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
+
+    .canvas-wrapper {
+      background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 8px;
+      padding: 16px; display: flex; justify-content: center; align-items: center;
+      min-height: 440px; overflow: auto;
+    }
+    svg { max-width: 100%; height: auto; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 0.82rem; color: var(--muted); }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.2); }
+
+    .specs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 20px; }
+    .spec-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .spec-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .spec-value { font-size: 1.05rem; font-weight: 700; margin-top: 4px; color: var(--text); }
+    .spec-detail { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    @media print {
+      body { background: white; padding: 0; }
+      .no-print { display: none !important; }
+      .grid { grid-template-columns: 1fr; }
+      .card { border: none; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Calculadora de Encuadernación</h1>
+        <p class="subtitle">Plano de corte en tiempo real para tapas, lomo, forro, guardas y cabezal (medidas en mm)</p>
+      </div>
+      <div class="btn-group no-print" style="margin-top:0;">
+        <button class="btn-primary" onclick="downloadSVG()">Descargar SVG (Escala 1:1)</button>
+        <button class="btn-secondary" onclick="window.print()">Imprimir Ficha</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- PANEL DE CONTROLES -->
+      <aside class="card no-print">
+        <h2>1. Medidas del Bloque (Tripa)</h2>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="pageW">Ancho de hoja (mm)</label>
+            <input type="number" id="pageW" value="140" min="50" max="500" step="1">
+          </div>
+          <div class="form-group">
+            <label for="pageH">Alto de hoja (mm)</label>
+            <input type="number" id="pageH" value="210" min="50" max="600" step="1">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="spineThick">Grosor del lomo (mm)</label>
+            <input type="number" id="spineThick" value="20" min="2" max="120" step="0.5">
+          </div>
+          <div class="form-group">
+            <label for="boardThick">Grosor cartón (mm)</label>
+            <input type="number" id="boardThick" value="2" min="1" max="5" step="0.5">
+          </div>
+        </div>
+
+        <h2 style="margin-top: 20px;">2. Estilo y Márgenes</h2>
+        <div class="form-group">
+          <label for="style">Tipo de empastado</label>
+          <select id="style">
+            <option value="full">Tapa dura entera (1 pieza de forro)</option>
+            <option value="quarter">Holandesa (Lomo en tela + tapas en papel)</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ceja">Ceja / Sobrante (mm)</label>
+            <input type="number" id="ceja" value="4" min="2" max="10" step="0.5">
+            <span class="hint">Estándar: 3 a 5 mm</span>
+          </div>
+          <div class="form-group">
+            <label for="canuela">Cañuela / Bisagra (mm)</label>
+            <input type="number" id="canuela" value="7" min="4" max="15" step="0.5">
+            <span class="hint">Estándar: 2-3x cartón</span>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="turnIn">Margen de doblez (mm)</label>
+            <input type="number" id="turnIn" value="18" min="10" max="35" step="1">
+            <span class="hint">Estándar: 15 a 20 mm</span>
+          </div>
+          <div class="form-group" id="hollandOverlapGroup" style="display:none;">
+            <label for="hollandOverlap">Solape tela en tapa (mm)</label>
+            <input type="number" id="hollandOverlap" value="25" min="15" max="60" step="1">
+            <span class="hint">Tela sobre el cartón</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- VISUALIZACIÓN Y RESULTADOS -->
+      <main class="card">
+        <h2>Plano de Corte y Armado</h2>
+        <div class="canvas-wrapper" id="svgContainer"></div>
+
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background: var(--paper); border-color: var(--paper-stroke);"></span> Papel de forro (con doblez)</div>
+          <div class="legend-item" id="legendCloth" style="display:none;"><span class="swatch" style="background: rgba(51, 65, 85, 0.25); border-color: var(--cloth);"></span> Tela del lomo (Holandesa)</div>
+          <div class="legend-item"><span class="swatch" style="background: var(--board); border-color: var(--board-stroke);"></span> Cartón gris (Tapas y lomo)</div>
+          <div class="legend-item"><span class="swatch" style="background: transparent; border: 1.5px dashed var(--cut-line);"></span> Corte de esquina (Inglete)</div>
+        </div>
+
+        <h2 style="margin-top: 24px;">Lista de Cortes (Piezas)</h2>
+        <div class="specs-grid" id="specsOutput"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const inputs = ['pageW', 'pageH', 'spineThick', 'boardThick', 'style', 'ceja', 'canuela', 'turnIn', 'hollandOverlap'];
+    inputs.forEach(id => document.getElementById(id).addEventListener('input', update));
+
+    function getValues() {
+      return {
+        pageW: parseFloat(document.getElementById('pageW').value) || 140,
+        pageH: parseFloat(document.getElementById('pageH').value) || 210,
+        spineThick: parseFloat(document.getElementById('spineThick').value) || 20,
+        boardThick: parseFloat(document.getElementById('boardThick').value) || 2,
+        style: document.getElementById('style').value,
+        ceja: parseFloat(document.getElementById('ceja').value) || 4,
+        canuela: parseFloat(document.getElementById('canuela').value) || 7,
+        turnIn: parseFloat(document.getElementById('turnIn').value) || 18,
+        hollandOverlap: parseFloat(document.getElementById('hollandOverlap').value) || 25
+      };
+    }
+
+    function update() {
+      const v = getValues();
+      const isHolland = v.style === 'quarter';
+
+      document.getElementById('hollandOverlapGroup').style.display = isHolland ? 'block' : 'none';
+      document.getElementById('legendCloth').style.display = isHolland ? 'flex' : 'none';
+
+      // Cálculos estructurales
+      // Alto de tapa = alto de hoja + 2 cejas
+      const boardH = v.pageH + (v.ceja * 2);
+      // Ancho de tapa = ancho de hoja + ceja delantera - parte de la cañuela (para compensar giro)
+      const boardW = Math.round((v.pageW + v.ceja - (v.canuela * 0.4)) * 10) / 10;
+      // Lomo de cartón = grosor del bloque + 2 grosores de cartón (o 1.5x)
+      const spineBoardW = Math.round((v.spineThick + (v.boardThick * 1.5)) * 10) / 10;
+
+      // Ancho total de la estructura abierta (de borde a borde de cartón)
+const totalBoardsW = (boardW * 2) + (v.canuela * 2) + spineBoardW;
+// Forro exterior total (si es tapa entera)
+const fullCoverW = totalBoardsW + (v.turnIn * 2);
+const fullCoverH = boardH + (v.turnIn * 2);
+// Separación de corte en esquina (inglete): 1.5 a 2 veces grosor del cartón
+const miterGap = Math.round((v.boardThick * 1.8) * 10) / 10;
+// Cálculos Holandesa
+const clothW = spineBoardW + (v.canuela * 2) + (v.hollandOverlap * 2);
+const clothH = fullCoverH;
+// El papel en holandesa cubre el resto de la tapa + doblez exterior + 3mm de monte sobre la tela
+const paperOverlapOnCloth = 3;
+const hollandPaperW = (boardW - v.hollandOverlap + paperOverlapOnCloth) + v.turnIn;
+const hollandPaperH = fullCoverH;
+// Guardas y cabezal
+const endpaperW = v.pageW * 2; // Díptico doblado a la mitad
+const endpaperH = v.pageH;
+const headbandW = Math.round(v.spineThick * 10) / 10;
+renderSpecs({
+boardW, boardH, spineBoardW, totalBoardsW,
+fullCoverW, fullCoverH, miterGap, isHolland,
+clothW, clothH, hollandPaperW, hollandPaperH,
+endpaperW, endpaperH, headbandW, v
+});
+renderSVG({
+boardW, boardH, spineBoardW, totalBoardsW,
+fullCoverW, fullCoverH, miterGap, isHolland,
+clothW, clothH, hollandPaperW, hollandPaperH, v
+});
+}
+function renderSpecs(d) {
+let html = <div class="spec-box"> <div class="spec-title">2 Tapas de Cartón</div> <div class="spec-value">${d.boardW} × ${d.boardH} mm</div> <div class="spec-detail">Cartón de ${d.v.boardThick} mm (Ceja: ${d.v.ceja} mm)</div> </div> <div class="spec-box"> <div class="spec-title">1 Lomo de Cartón</div> <div class="spec-value">${d.spineBoardW} × ${d.boardH} mm</div> <div class="spec-detail">Cañuela a cada lado: ${d.v.canuela} mm</div> </div>;
+if (!d.isHolland) {
+html += <div class="spec-box"> <div class="spec-title">1 Forro Exterior Completo</div> <div class="spec-value">${d.fullCoverW} × ${d.fullCoverH} mm</div> <div class="spec-detail">Incluye ${d.v.turnIn} mm de doblez por lado</div> </div>;
+} else {
+html += <div class="spec-box"> <div class="spec-title">1 Tela de Lomo (Holandesa)</div> <div class="spec-value">${d.clothW} × ${d.clothH} mm</div> <div class="spec-detail">Solapa ${d.v.hollandOverlap} mm en cada tapa</div> </div> <div class="spec-box"> <div class="spec-title">2 Papeles de Tapa</div> <div class="spec-value">${d.hollandPaperW} × ${d.hollandPaperH} mm</div> <div class="spec-detail">Monta 3 mm sobre la tela del lomo</div> </div>;
+}
+html += <div class="spec-box"> <div class="spec-title">Corte de Esquinas (Inglete)</div> <div class="spec-value">Dejar ${d.miterGap} mm</div> <div class="spec-detail">Distancia desde la punta del cartón</div> </div> <div class="spec-box"> <div class="spec-title">2 Guardas (Dípticos)</div> <div class="spec-value">${d.endpaperW} × ${d.endpaperH} mm</div> <div class="spec-detail">Dobladas a ${d.v.pageW} × ${d.v.pageH} mm</div> </div> <div class="spec-box"> <div class="spec-title">2 Cabezales</div> <div class="spec-value">${d.headbandW} mm de ancho</div> <div class="spec-detail">Uno superior y uno inferior</div> </div>;
+document.getElementById('specsOutput').innerHTML = html;
+}
+function renderSVG(d) {
+const pad = 45; // Espacio exterior para cotas
+const W = d.fullCoverW;
+const H = d.fullCoverH;
+const t = d.v.turnIn;
+const viewW = W + pad * 2;
+const viewH = H + pad * 2;
+// Posiciones X de las piezas de cartón dentro del plano
+const leftBoardX = t;
+const spineX = t + d.boardW + d.v.canuela;
+const rightBoardX = spineX + d.spineBoardW + d.v.canuela;
+const boardY = t;
+// Coordenadas para cortes de esquina a 45 grados dejando miterGap
+// La línea de corte pasa a una distancia perpendicular = miterGap de la esquina del cartón.
+// En un ángulo de 45°, el desplazamiento en X e Y desde la esquina del cartón es miterGap * sqrt(2)
+const offset = d.miterGap * Math.SQRT2;
+// Polígono del papel con esquinas ya cortadas (octágono irregular)
+const paperPoints = [
+${offset},0,
+${W - offset},0,
+${W},${offset},
+${W},${H - offset},
+${W - offset},${H},
+${offset},${H},
+0,${H - offset},
+0,${offset}
+].join(' ');
+let coverLayer = '';
+if (!d.isHolland) {
+// Papel completo
+coverLayer = `
+`;
+} else {
+// Modo Holandesa: 2 papeles laterales + tela central
+const clothX = spineX - d.v.canuela - d.v.hollandOverlap;
+const leftPaperW = d.hollandPaperW;
+const rightPaperX = W - d.hollandPaperW;
+const leftPaperPts = [
+${offset},0, ${leftPaperW},0, ${leftPaperW},${H}, ${offset},${H}, 0,${H - offset}, 0,${offset}
+].join(' ');
+const rightPaperPts = [
+${rightPaperX},0, ${W - offset},0, ${W},${offset}, ${W},${H - offset}, ${W - offset},${H}, ${rightPaperX},${H}
+].join(' ');
+coverLayer = `
+`;
+}
+const svg = `
+
+${coverLayer}
+`;
+document.getElementById('svgContainer').innerHTML = svg;
+}
+function downloadSVG() {
+const svgEl = document.getElementById('bindingSvg');
+const serializer = new XMLSerializer();
+const source = serializer.serializeToString(svgEl);
+const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = plano-encuadernacion-${Date.now()}.svg;
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+URL.revokeObjectURL(url);
+}
+// Inicializar al cargar
+update();
