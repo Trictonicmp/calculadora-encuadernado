@@ -247,73 +247,126 @@ html += <div class="spec-box"> <div class="spec-title">1 Tela de Lomo (Holandesa
 html += <div class="spec-box"> <div class="spec-title">Corte de Esquinas (Inglete)</div> <div class="spec-value">Dejar ${d.miterGap} mm</div> <div class="spec-detail">Distancia desde la punta del cartón</div> </div> <div class="spec-box"> <div class="spec-title">2 Guardas (Dípticos)</div> <div class="spec-value">${d.endpaperW} × ${d.endpaperH} mm</div> <div class="spec-detail">Dobladas a ${d.v.pageW} × ${d.v.pageH} mm</div> </div> <div class="spec-box"> <div class="spec-title">2 Cabezales</div> <div class="spec-value">${d.headbandW} mm de ancho</div> <div class="spec-detail">Uno superior y uno inferior</div> </div>;
 document.getElementById('specsOutput').innerHTML = html;
 }
-function renderSVG(d) {
-const pad = 45; // Espacio exterior para cotas
-const W = d.fullCoverW;
-const H = d.fullCoverH;
-const t = d.v.turnIn;
-const viewW = W + pad * 2;
-const viewH = H + pad * 2;
-// Posiciones X de las piezas de cartón dentro del plano
-const leftBoardX = t;
-const spineX = t + d.boardW + d.v.canuela;
-const rightBoardX = spineX + d.spineBoardW + d.v.canuela;
-const boardY = t;
-// Coordenadas para cortes de esquina a 45 grados dejando miterGap
-// La línea de corte pasa a una distancia perpendicular = miterGap de la esquina del cartón.
-// En un ángulo de 45°, el desplazamiento en X e Y desde la esquina del cartón es miterGap * sqrt(2)
-const offset = d.miterGap * Math.SQRT2;
-// Polígono del papel con esquinas ya cortadas (octágono irregular)
-const paperPoints = [
-${offset},0,
-${W - offset},0,
-${W},${offset},
-${W},${H - offset},
-${W - offset},${H},
-${offset},${H},
-0,${H - offset},
-0,${offset}
-].join(' ');
-let coverLayer = '';
-if (!d.isHolland) {
-// Papel completo
-coverLayer = `
-`;
-} else {
-// Modo Holandesa: 2 papeles laterales + tela central
-const clothX = spineX - d.v.canuela - d.v.hollandOverlap;
-const leftPaperW = d.hollandPaperW;
-const rightPaperX = W - d.hollandPaperW;
-const leftPaperPts = [
-${offset},0, ${leftPaperW},0, ${leftPaperW},${H}, ${offset},${H}, 0,${H - offset}, 0,${offset}
-].join(' ');
-const rightPaperPts = [
-${rightPaperX},0, ${W - offset},0, ${W},${offset}, ${W},${H - offset}, ${W - offset},${H}, ${rightPaperX},${H}
-].join(' ');
-coverLayer = `
-`;
-}
-const svg = `
+    function renderSVG(d) {
+      const pad = 45;
+      const W = d.fullCoverW;
+      const H = d.fullCoverH;
+      const t = d.v.turnIn;
+      const viewW = W + pad * 2;
+      const viewH = H + pad * 2;
 
-${coverLayer}
-`;
-document.getElementById('svgContainer').innerHTML = svg;
-}
-function downloadSVG() {
-const svgEl = document.getElementById('bindingSvg');
-const serializer = new XMLSerializer();
-const source = serializer.serializeToString(svgEl);
-const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
-const url = URL.createObjectURL(blob);
-const a = document.createElement('a');
-a.href = url;
-a.download = plano-encuadernacion-${Date.now()}.svg;
-document.body.appendChild(a);
-a.click();
-document.body.removeChild(a);
-URL.revokeObjectURL(url);
-}
-// Inicializar al cargar
-update();
-</script>
+      const leftBoardX = t;
+      const spineX = t + d.boardW + d.v.canuela;
+      const rightBoardX = spineX + d.spineBoardW + d.v.canuela;
+      const boardY = t;
+
+      const offset = d.miterGap * Math.SQRT2;
+
+      const paperPoints = [
+        `${offset},0`,
+        `${W - offset},0`,
+        `${W},${offset}`,
+        `${W},${H - offset}`,
+        `${W - offset},${H}`,
+        `${offset},${H}`,
+        `0,${H - offset}`,
+        `0,${offset}`
+      ].join(' ');
+
+      let coverLayer = '';
+
+      if (!d.isHolland) {
+        coverLayer = `
+          <polygon points="${paperPoints}" fill="#fef3c7" stroke="#d97706" stroke-width="1.2" />
+          <polyline points="0,${offset} 0,0 ${offset},0" fill="none" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3,2" />
+          <polyline points="${W - offset},0 ${W},0 ${W},${offset}" fill="none" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3,2" />
+          <polyline points="${W},${H - offset} ${W},${H} ${W - offset},${H}" fill="none" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3,2" />
+          <polyline points="${offset},${H} 0,${H} 0,${H - offset}" fill="none" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3,2" />
+        `;
+      } else {
+        const clothX = spineX - d.v.canuela - d.v.hollandOverlap;
+        const leftPaperW = d.hollandPaperW;
+        const rightPaperX = W - d.hollandPaperW;
+
+        const leftPaperPts = [
+          `${offset},0`, `${leftPaperW},0`, `${leftPaperW},${H}`, `${offset},${H}`, `0,${H - offset}`, `0,${offset}`
+        ].join(' ');
+
+        const rightPaperPts = [
+          `${rightPaperX},0`, `${W - offset},0`, `${W},${offset}`, `${W},${H - offset}`, `${W - offset},${H}`, `${rightPaperX},${H}`
+        ].join(' ');
+
+        coverLayer = `
+          <rect x="${clothX}" y="0" width="${d.clothW}" height="${H}" fill="rgba(51, 65, 85, 0.25)" stroke="#334155" stroke-width="1.2" />
+          <polygon points="${leftPaperPts}" fill="#fef3c7" stroke="#d97706" stroke-width="1.2" />
+          <polygon points="${rightPaperPts}" fill="#fef3c7" stroke="#d97706" stroke-width="1.2" />
+          <polyline points="0,${offset} 0,0 ${offset},0" fill="none" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3,2" />
+          <polyline points="${W - offset},0 ${W},0 ${W},${offset}" fill="none" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3,2" />
+          <polyline points="${W},${H - offset} ${W},${H} ${W - offset},${H}" fill="none" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3,2" />
+          <polyline points="${offset},${H} 0,${H} 0,${H - offset}" fill="none" stroke="#ef4444" stroke-width="0.9" stroke-dasharray="3,2" />
+        `;
+      }
+
+      const svg = `
+        <svg id="bindingSvg" xmlns="http://w3.org" viewBox="0 0 ${viewW} ${viewH}" width="${viewW}mm" height="${viewH}mm">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475569" />
+            </marker>
+          </defs>
+          <g transform="translate(${pad}, ${pad})">
+            ${coverLayer}
+
+            <rect x="${leftBoardX}" y="${boardY}" width="${d.boardW}" height="${d.boardH}" fill="#d6c7b2" stroke="#8c7a6b" stroke-width="1.2" />
+            <rect x="${spineX}" y="${boardY}" width="${d.spineBoardW}" height="${d.boardH}" fill="#d6c7b2" stroke="#8c7a6b" stroke-width="1.2" />
+            <rect x="${rightBoardX}" y="${boardY}" width="${d.boardW}" height="${d.boardH}" fill="#d6c7b2" stroke="#8c7a6b" stroke-width="1.2" />
+
+            <text x="${leftBoardX + d.boardW/2}" y="${boardY + d.boardH/2 - 6}" text-anchor="middle" font-size="9" font-weight="bold" fill="#292524">TAPA IZQ.</text>
+            <text x="${leftBoardX + d.boardW/2}" y="${boardY + d.boardH/2 + 8}" text-anchor="middle" font-size="8" fill="#57534e">${d.boardW} × ${d.boardH}</text>
+
+            <text x="${spineX + d.spineBoardW/2}" y="${boardY + d.boardH/2}" text-anchor="middle" font-size="8" font-weight="bold" fill="#292524" transform="rotate(-90, ${spineX + d.spineBoardW/2}, ${boardY + d.boardH/2})">LOMO (${d.spineBoardW})</text>
+
+            <text x="${rightBoardX + d.boardW/2}" y="${boardY + d.boardH/2 - 6}" text-anchor="middle" font-size="9" font-weight="bold" fill="#292524">TAPA DER.</text>
+            <text x="${rightBoardX + d.boardW/2}" y="${boardY + d.boardH/2 + 8}" text-anchor="middle" font-size="8" fill="#57534e">${d.boardW} × ${d.boardH}</text>
+
+            <text x="${leftBoardX + d.boardW + d.v.canuela/2}" y="${boardY + 14}" text-anchor="middle" font-size="6.5" fill="#475569">${d.v.canuela}</text>
+            <text x="${spineX + d.spineBoardW + d.v.canuela/2}" y="${boardY + 14}" text-anchor="middle" font-size="6.5" fill="#475569">${d.v.canuela}</text>
+
+            <text x="${leftBoardX + 24}" y="${t/2 + 3}" font-size="7" fill="#92400e">Doblez: ${t} mm</text>
+            <text x="${offset + 4}" y="11" font-size="6.5" fill="#dc2626">Inglete: ${d.miterGap} mm</text>
+
+            <line x1="0" y1="-16" x2="${W}" y2="-16" stroke="#475569" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+            <line x1="0" y1="-20" x2="0" y2="-4" stroke="#94a3b8" stroke-width="0.6" />
+            <line x1="${W}" y1="-20" x2="${W}" y2="-4" stroke="#94a3b8" stroke-width="0.6" />
+            <text x="${W/2}" y="-21" text-anchor="middle" font-size="9" font-weight="bold" fill="#0f172a">Ancho total: ${W} mm</text>
+
+            <line x1="-16" y1="0" x2="-16" y2="${H}" stroke="#475569" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+            <line x1="-20" y1="0" x2="-4" y2="0" stroke="#94a3b8" stroke-width="0.6" />
+            <line x1="-20" y1="${H}" x2="-4" y2="${H}" stroke="#94a3b8" stroke-width="0.6" />
+            <text x="-22" y="${H/2}" text-anchor="middle" font-size="9" font-weight="bold" fill="#0f172a" transform="rotate(-90, -22, ${H/2})">Alto total: ${H} mm</text>
+          </g>
+        </svg>
+      `;
+
+      document.getElementById('svgContainer').innerHTML = svg;
+    }
+
+    function downloadSVG() {
+      const svgEl = document.getElementById('bindingSvg');
+      const serializer = new XMLSerializer();
+      const source = serializer.serializeToString(svgEl);
+      const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `plano-encuadernacion-${Date.now()}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    update();
+  </script>
 </body>
+</html>
